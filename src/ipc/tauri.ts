@@ -28,6 +28,7 @@ export const tauriIpc: Ipc = {
   windowMinimize: () => getCurrentWindow().minimize(),
   windowToggleMaximize: () => getCurrentWindow().toggleMaximize(),
   windowClose: () => getCurrentWindow().close(),
+  windowSetTitle: (title) => getCurrentWindow().setTitle(title),
 
   hostsList: () => invoke("hosts_list"),
   hostsAdd: (host) => invoke("hosts_add", { host }),
@@ -42,6 +43,7 @@ export const tauriIpc: Ipc = {
   keysRemove: (id) => invoke("keys_remove", { id }),
   keysImport: (name, privateKey, passphrase) =>
     invoke("keys_import", { name, privateKey, passphrase }),
+  keysExport: (id, passphrase) => invoke("keys_export", { id, passphrase }),
 
   layoutList: () => invoke("layout_list"),
   layoutSave: (layout) => invoke("layout_save", { layout }),

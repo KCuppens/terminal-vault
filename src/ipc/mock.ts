@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from "../lib/settings";
 import { decodeBase64 } from "../lib/base64";
 import { TMUX_NAME } from "../lib/tmuxName";
 import type {
@@ -60,18 +61,6 @@ function sameName(a: string, b: string): boolean {
 
 const MOCK_DIR = "/mock/terminal-vault";
 
-const DEFAULT_SETTINGS: Settings = {
-  auto_lock_minutes: 60,
-  lock_on_minimize: false,
-  clipboard_clear_seconds: 30,
-  font_family: "JetBrains Mono",
-  font_size: 14,
-  scrollback: 10000,
-  cursor_style: "block",
-  bell: "visual",
-  theme: "dark",
-  ui_scale: 100,
-};
 
 interface MockBackup {
   seq: number;
@@ -266,6 +255,7 @@ export function createMockIpc(options: MockOptions = {}): Ipc {
     async windowMinimize() {},
     async windowToggleMaximize() {},
     async windowClose() {},
+    async windowSetTitle() {},
 
     async hostsList() {
       requireUnlocked();
@@ -327,6 +317,12 @@ export function createMockIpc(options: MockOptions = {}): Ipc {
       if (!privateKey.includes("PRIVATE KEY")) throw new Error("not a valid OpenSSH private key");
       if (privateKey.includes("ENCRYPTED") && !keyPassphrase) throw new Error("passphrase required");
       return this.keysGenerate(name);
+    },
+    async keysExport(id, keyPassphrase) {
+      requireUnlocked();
+      if (keyPassphrase !== passphrase) throw new Error("wrong passphrase");
+      if (!keys.some((k) => k.id === id)) throw new Error("key not found");
+      return `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomB64(200)}\n-----END OPENSSH PRIVATE KEY-----\n`;
     },
     async keysRemove(id) {
       requireUnlocked();

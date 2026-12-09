@@ -12,21 +12,25 @@ interface Props {
   tabStates: Record<string, DotState>;
   layouts: Layout[];
   root: Pane | null;
-  onArrange(mode: ArrangeMode): void;
+  onArrange(mode: ArrangeMode, count?: number): void;
   onSelect(tabId: string): void;
   onClose(tabId: string): void;
   onNew(): void;
   onSplit(dir: SplitDir): void;
   onSaveLayout(): void;
+  onBulkTmux(): void;
   onOpenLayout(layout: Layout): void;
   onMergeTabs?(sourceTabId: string, targetTabId: string): void;
   onReorderTabs?(sourceTabId: string, targetTabId: string): void;
 }
 const tabDomId = (id: string) => `tab-${id}`;
 
-const ARRANGE: { mode: ArrangeMode; label: string; icon: IconName }[] = [
+const SIX = 6;
+
+const ARRANGE: { mode: ArrangeMode; count?: number; label: string; icon: IconName }[] = [
   { mode: "columns", label: "Side by side", icon: "tileColumns" },
-  { mode: "grid", label: "Grid", icon: "grid" },
+  { mode: "columns", count: SIX, label: "Six side by side", icon: "tileSix" },
+  { mode: "grid", count: SIX, label: "Grid", icon: "grid" },
   { mode: "rows", label: "Stacked", icon: "tileRows" },
 ];
 
@@ -42,6 +46,7 @@ export function TabBar({
   onNew,
   onSplit,
   onSaveLayout,
+  onBulkTmux,
   onOpenLayout,
   onMergeTabs,
   onReorderTabs,
@@ -71,6 +76,7 @@ export function TabBar({
     { label: "Split right", icon: "splitH", disabled: !hasTab, onSelect: () => onSplit("H") },
     { label: "Split down", icon: "splitV", disabled: !hasTab, onSelect: () => onSplit("V") },
     { label: "Save layout...", icon: "layout", disabled: !hasTab, onSelect: onSaveLayout },
+    { label: "Start tmux sessions in six terminals...", icon: "terminal", onSelect: onBulkTmux, separatorBefore: true },
     ...layouts.map((l, i) => ({
       label: `Open layout: ${l.name}`,
       icon: "layout" as const,
@@ -176,19 +182,25 @@ export function TabBar({
         </button>
       </div>
       <div className="arrange" role="group" aria-label="Arrange panes">
-        {ARRANGE.map((a) => (
-          <button
-            key={a.mode}
-            type="button"
-            className={mode === a.mode ? "arrange-btn active" : "arrange-btn"}
-            aria-label={a.label}
-            aria-pressed={mode === a.mode}
-            disabled={!root}
-            onClick={() => onArrange(a.mode)}
-          >
-            <Icon name={a.icon} size={20} />
-          </button>
-        ))}
+        {ARRANGE.map((a) => {
+          const six = size?.cols === SIX && size.rows === 1;
+          const pressed =
+            a.mode === "columns" ? (a.count ? six : mode === "columns" && !six) : mode === a.mode;
+          return (
+            <button
+              key={a.label}
+              type="button"
+              className={pressed ? "arrange-btn active" : "arrange-btn"}
+              aria-label={a.label}
+              title={a.label}
+              aria-pressed={pressed}
+              disabled={!root}
+              onClick={() => onArrange(a.mode, a.count)}
+            >
+              <Icon name={a.icon} size={20} />
+            </button>
+          );
+        })}
       </div>
       <Menu label="Layout" items={items} className="layout-switch">
         {size ? `${size.cols} × ${size.rows}` : "1 × 1"}

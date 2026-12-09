@@ -65,6 +65,14 @@ describe("mock vault", () => {
     expect(JSON.stringify(imported)).not.toContain("BEGIN");
   });
 
+  it("exports a key only with the vault passphrase", async () => {
+    const ipc = await unlocked();
+    const key = await ipc.keysGenerate("laptop");
+    await expect(ipc.keysExport(key.id, "wrong")).rejects.toThrow("wrong passphrase");
+    await expect(ipc.keysExport("missing", "correct horse battery")).rejects.toThrow("key not found");
+    expect(await ipc.keysExport(key.id, "correct horse battery")).toContain("PRIVATE KEY");
+  });
+
   it("stores layouts and refuses to orphan them", async () => {
     const ipc = await unlocked();
     const host = await ipc.hostsAdd(hostInput);
@@ -89,17 +97,26 @@ describe("mock sessions", () => {
       prompt = p;
       void ipc.hostKeyConfirm(p.prompt_id, accept);
     });
-    return { host, opened: ipc.sessionOpen(host.id, 80, 24), getPrompt: () => prompt };
+    return {
+      host,
+      opened: ipc.sessionOpen(host.id, 80, 24),
+      getPrompt: () => prompt,
+      clearPrompt: () => {
+        prompt = undefined;
+      },
+    };
   }
 
   it("asks for the host key once, then trusts it", async () => {
     const ipc = await unlocked();
-    const { host, opened, getPrompt } = await connect(ipc);
+    const { host, opened, getPrompt, clearPrompt } = await connect(ipc);
     await opened;
     expect(getPrompt()).toMatchObject({ host_name: "web" });
+    clearPrompt();
     await ipc.sessionOpen(host.id, 80, 24);
-    expect(getPrompt()?.fingerprint).toBeTruthy();
+    expect(getPrompt()).toBeUndefined();
   });
+
 
   it("rejects when the host key is declined", async () => {
     const ipc = await unlocked();

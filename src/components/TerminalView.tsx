@@ -4,6 +4,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { useEffect, useRef, useState } from "react";
 
 import { getIpc, type Host, type Settings, type SplitDir } from "../ipc";
@@ -12,6 +13,7 @@ import { errorText } from "../lib/errors";
 import { plural } from "../lib/format";
 import { effectiveTmux } from "../lib/hostMeta";
 import { parseHostKeyChange } from "../lib/hostKeyChanged";
+import { decodeOsc52 } from "../lib/osc52";
 import { countLines, needsPasteConfirm } from "../lib/paste";
 import { matchShortcut } from "../lib/shortcuts";
 import { TERMINAL_THEMES, terminalFontStack, type ResolvedTheme } from "../lib/theme";
@@ -34,6 +36,7 @@ interface Props {
   theme: ResolvedTheme;
   findToken: number;
   onStatus(paneId: string, status: PaneStatus | null): void;
+  onTitle(paneId: string, title: string | null): void;
   onSplit(dir: SplitDir): void;
   onClose(): void;
   zoomed?: boolean;
@@ -48,6 +51,11 @@ type Status =
 
 const NO_TMUX_OSC = 777;
 const NO_TMUX_PAYLOAD = "tv-no-tmux";
+
+/** OSC 52 writes arrive outside a user gesture, where the web clipboard API may be refused. */
+function copyText(text: string) {
+  void writeText(text).catch(() => navigator.clipboard?.writeText(text).catch(() => undefined));
+}
 
 let audio: AudioContext | undefined;
 
@@ -97,6 +105,7 @@ export function TerminalView({
   theme,
   findToken,
   onStatus,
+  onTitle,
   onSplit,
   onClose,
   zoomed,
@@ -109,8 +118,8 @@ export function TerminalView({
   const sessionRef = useRef<string | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const callbacks = useRef({ onHostKeyChanged, onStatus });
-  callbacks.current = { onHostKeyChanged, onStatus };
+  const callbacks = useRef({ onHostKeyChanged, onStatus, onTitle });
+  callbacks.current = { onHostKeyChanged, onStatus, onTitle };
   const flashTimer = useRef<number | undefined>(undefined);
   const handledFind = useRef(findToken);
 
@@ -158,29 +167,15 @@ export function TerminalView({
           if (term.hasSelection()) {
             if (e.type === "keydown") {
               const text = term.getSelection();
-              if (text) void navigator.clipboard?.writeText(text);
+              if (text) copyText(text);
             }
             return false;
           }
           return true;
         }
         if (key === "v") {
-          // Ctrl+V: handle paste via clipboard API.
-          if (e.type === "keydown") {
-            void (async () => {
-              try {
-                const text = await navigator.clipboard?.readText();
-                if (!text) return;
-                if (needsPasteConfirm(text)) {
-                  setPendingPaste(text);
-                } else {
-                  term.paste(text);
-                }
-              } catch {
-                // Fallback to native paste if clipboard readText fails/denied
-              }
-            })();
-          }
+          // Paste arrives once through the browser paste event (see onPaste). Reading the
+          // clipboard here as well pasted twice, and xterm would send a literal ^V.
           return false;
         }
       }
@@ -207,6 +202,12 @@ export function TerminalView({
           clearTimeout(flashTimer.current);
           flashTimer.current = window.setTimeout(() => setFlash(false), 180);
         }
+      }),
+      term.onTitleChange((title) => callbacks.current.onTitle(paneId, title.trim() || null)),
+      term.parser.registerOscHandler(52, (data) => {
+        const text = decodeOsc52(data);
+        if (text) copyText(text);
+        return true;
       }),
       term.parser.registerOscHandler(NO_TMUX_OSC, (data) => {
         if (data !== NO_TMUX_PAYLOAD) return false;
@@ -336,7 +337,13 @@ export function TerminalView({
     callbacks.current.onStatus(paneId, status.state);
   }, [paneId, status.state]);
 
-  useEffect(() => () => callbacks.current.onStatus(paneId, null), [paneId]);
+  useEffect(
+    () => () => {
+      callbacks.current.onStatus(paneId, null);
+      callbacks.current.onTitle(paneId, null);
+    },
+    [paneId],
+  );
 
   useEffect(() => {
     if (!visible) return;

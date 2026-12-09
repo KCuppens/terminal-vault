@@ -8,9 +8,10 @@ interface Props {
   onMinimize(): void;
   onToggleMaximize(): void;
   onClose(): void;
+  title?: string | null;
 }
 
-export function TitleBar({ unlocked, onPalette, onLock, onMinimize, onToggleMaximize, onClose }: Props) {
+export function TitleBar({ unlocked, onPalette, onLock, onMinimize, onToggleMaximize, onClose, title }: Props) {
   return (
     <header className="titlebar" data-tauri-drag-region onDoubleClick={onToggleMaximize}>
       <div className="titlebar-brand" data-tauri-drag-region>
@@ -18,7 +19,7 @@ export function TitleBar({ unlocked, onPalette, onLock, onMinimize, onToggleMaxi
           <Icon name="prompt" size={30} />
         </span>
         <span className="brand-name" data-tauri-drag-region>
-          terminal-vault
+          {title ?? "terminal-vault v0.1.1"}
         </span>
       </div>
       <div className="titlebar-center" data-tauri-drag-region>

@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { getIpc, type Host, type KeyInfo } from "../ipc";
 import { errorText } from "../lib/errors";
 import { plural } from "../lib/format";
+import { keyQrDataUrl } from "../lib/keyQr";
 import { Modal } from "./Modal";
 import { useServices } from "./services";
 import { Callout, Icon, PasswordField, Segmented, Spinner } from "./ui";
@@ -358,6 +359,96 @@ export function KeyDetailsDialog({ keyInfo, hosts, onClose }: { keyInfo: KeyInfo
         <dt>Used by</dt>
         <dd>{hosts.length === 0 ? "No hosts" : hosts.map((h) => h.name).join(", ")}</dd>
       </dl>
+    </Modal>
+  );
+}
+
+const QR_VISIBLE_SECONDS = 60;
+
+export function KeyExportDialog({ keyInfo, onClose }: { keyInfo: KeyInfo; onClose(): void }) {
+  const [pass, setPass] = useState("");
+  const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [left, setLeft] = useState(QR_VISIBLE_SECONDS);
+
+  useEffect(() => {
+    if (!qr) return;
+    setLeft(QR_VISIBLE_SECONDS);
+    const timer = window.setInterval(() => setLeft((s) => s - 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [qr]);
+
+  useEffect(() => {
+    if (qr && left <= 0) onClose();
+  }, [qr, left, onClose]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy || pass === "") return;
+    setBusy(true);
+    setError(null);
+    try {
+      const pem = await getIpc().keysExport(keyInfo.id, pass);
+      setQr(await keyQrDataUrl(keyInfo.name, pem));
+      setPass("");
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Show key as QR code"
+      subtitle={keyInfo.name}
+      size={qr ? "md" : "sm"}
+      onClose={busy ? () => undefined : onClose}
+      footer={
+        qr ? (
+          <button type="button" className="btn primary" data-autofocus onClick={onClose}>
+            Done
+          </button>
+        ) : (
+          <>
+            <button type="button" className="btn" disabled={busy} onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" form="export-key" className="btn primary" disabled={busy || pass === ""}>
+              {busy && <Spinner />}
+              Show QR code
+            </button>
+          </>
+        )
+      }
+    >
+      {qr ? (
+        <div className="form">
+          <img src={qr} style={{ width: 520, maxWidth: "100%", height: "auto" }} alt="QR code containing the private key" />
+          <Callout tone="warn" title="Anyone who scans this can use the key">
+            Scan it with the mobile app, then close this. It closes itself in {left}s.
+          </Callout>
+        </div>
+      ) : (
+        <form id="export-key" className="form" noValidate onSubmit={(e) => void submit(e)}>
+          <PasswordField
+            id="export-pass"
+            label="Vault passphrase"
+            value={pass}
+            onChange={setPass}
+            shown={shown}
+            onToggleShown={() => setShown((s) => !s)}
+            autoComplete="current-password"
+            autoFocus
+            disabled={busy}
+            invalid={error !== null}
+            hint="Enter it again to reveal the private key."
+          />
+          {error && <p className="error-text">{error}</p>}
+        </form>
+      )}
     </Modal>
   );
 }

@@ -1,3 +1,4 @@
+import { arrangement, gridSize } from "./panes";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -149,8 +150,47 @@ describe("workspaceReducer", () => {
       ws = run([{ type: "mergeTab", sourceTabId: `t${i}`, targetTabId: "t1", splitId: `ms${i}` }], ws);
     }
     expect(ws.tabs).toHaveLength(1);
-    const allLeaves = leaves(ws.tabs[0]!.root);
-    expect(allLeaves).toHaveLength(6);
+    const root = ws.tabs[0]!.root;
+    expect(leaves(root)).toHaveLength(6);
+    expect(gridSize(root)).toEqual({ cols: 3, rows: 2 });
+    expect(arrangement(root)).toBe("grid");
+  });
+
+  it("arrange action reorganizes panes into columns, rows, or grid", () => {
+    const ws4 = run([
+      { type: "split", dir: "H", splitId: "s1", paneId: "p2" },
+      { type: "split", dir: "H", splitId: "s2", paneId: "p3" },
+      { type: "split", dir: "H", splitId: "s3", paneId: "p4" },
+    ], oneTab);
+    expect(arrangement(ws4.tabs[0]!.root)).toBe("columns");
+
+    const asRows = run([{ type: "arrange", mode: "rows", splitIds: ["r1", "r2", "r3"] }], ws4);
+    expect(arrangement(asRows.tabs[0]!.root)).toBe("rows");
+    expect(gridSize(asRows.tabs[0]!.root)).toEqual({ cols: 1, rows: 4 });
+
+    const asGrid = run([{ type: "arrange", mode: "grid", splitIds: ["g1", "g2", "g3"] }], ws4);
+    expect(arrangement(asGrid.tabs[0]!.root)).toBe("grid");
+    expect(gridSize(asGrid.tabs[0]!.root)).toEqual({ cols: 2, rows: 2 });
+  });
+
+  it("arrange with fill tops a tab up to six empty side-by-side panes and keeps existing ones", () => {
+    const ws = run(
+      [{ type: "arrange", mode: "columns", splitIds: ["a", "b", "c", "d", "e"], fill: { count: 6, paneIds: ["n1", "n2", "n3", "n4", "n5", "n6"] } }],
+      oneTab,
+    );
+    const root = ws.tabs[0]!.root;
+    expect(gridSize(root)).toEqual({ cols: 6, rows: 1 });
+    expect(leaves(root)[0]!.id).toBe(leaves(oneTab.tabs[0]!.root)[0]!.id);
+    expect(leaves(root).slice(1).every((l) => l.hostId === null)).toBe(true);
+  });
+
+  it("arrange grid with fill tops a single pane up to a 3 x 2 grid", () => {
+    const ws = run(
+      [{ type: "arrange", mode: "grid", splitIds: ["a", "b", "c", "d", "e"], fill: { count: 6, paneIds: ["n1", "n2", "n3", "n4", "n5", "n6"] } }],
+      oneTab,
+    );
+    expect(gridSize(ws.tabs[0]!.root)).toEqual({ cols: 3, rows: 2 });
+    expect(leaves(ws.tabs[0]!.root)).toHaveLength(6);
   });
 });
 

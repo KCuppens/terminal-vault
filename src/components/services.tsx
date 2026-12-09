@@ -127,18 +127,3 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss(): void }
     </div>
   );
 }
-
-export function PathLine({ label, path }: { label: string; path: string }) {
-  const { copy } = useServices();
-  return (
-    <div className="path-line">
-      <span className="path-label">{label}</span>
-      <code className="path-text" title={path}>
-        {path}
-      </code>
-      <button type="button" className="icon-btn" aria-label="Copy path" onClick={() => void copy(path, { label: "Path copied." })}>
-        <Icon name="copy" />
-      </button>
-    </div>
-  );
-}

@@ -45,6 +45,7 @@ const PATHS = {
   grid: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 12h18M12 3v18",
   tileColumns: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 4v16",
   tileRows: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 12h18",
+  tileSix: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 4v16M9 4v16M12 4v16M15 4v16M18 4v16",
   expand: "M15 3h6v6M14 10l7-7M9 21H3v-6M10 14l-7 7",
   chevronsUpDown: "M8 9l4-4 4 4M8 15l4 4 4-4",
   lockSolid:

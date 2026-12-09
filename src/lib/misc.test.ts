@@ -1,3 +1,4 @@
+import { withCurrent } from "./settings";
 import { describe, expect, it } from "vitest";
 
 import { matchShortcut, SHORTCUTS } from "./shortcuts";
@@ -73,5 +74,23 @@ describe("passphraseStrength", () => {
   it("requires at least eight characters", () => {
     expect(acceptablePassphrase("1234567")).toBe(false);
     expect(acceptablePassphrase("12345678")).toBe(true);
+  });
+});
+
+describe("withCurrent", () => {
+  it("returns original array if value already exists", () => {
+    const arr = [10, 20, 30];
+    expect(withCurrent(arr, 20)).toBe(arr);
+  });
+
+  it("sorts numbers numerically when adding a missing value", () => {
+    expect(withCurrent([10, 20, 100], 5)).toEqual([5, 10, 20, 100]);
+    expect(withCurrent([10, 20, 100], 15)).toEqual([10, 15, 20, 100]);
+    expect(withCurrent([10, 20, 100], 200)).toEqual([10, 20, 100, 200]);
+    expect(withCurrent([80, 100], 9)).toEqual([9, 80, 100]);
+  });
+
+  it("sorts strings lexicographically when adding a missing value", () => {
+    expect(withCurrent(["apple", "cherry"], "banana")).toEqual(["apple", "banana", "cherry"]);
   });
 });

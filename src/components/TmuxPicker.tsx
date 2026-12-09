@@ -43,24 +43,18 @@ export function TmuxPicker({ host, onChoose, onClose }: Props) {
   const freshName = fresh.trim();
   const freshValid = TMUX_NAME.test(freshName);
 
-  function create(e: FormEvent) {
-    e.preventDefault();
-    if (freshName === "") {
-      // If fresh name is empty, connect with selected session
-      onChoose(selected);
-      return;
-    }
-    setTouched(true);
-    if (freshValid) onChoose(freshName);
-  }
-
-  function handleConfirm() {
+  function submit() {
     if (freshName !== "") {
       setTouched(true);
       if (freshValid) onChoose(freshName);
     } else {
       onChoose(selected);
     }
+  }
+
+  function create(e: FormEvent) {
+    e.preventDefault();
+    submit();
   }
 
   const title = `tmux on ${host.name}`;
@@ -107,7 +101,7 @@ export function TmuxPicker({ host, onChoose, onClose }: Props) {
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn primary" onClick={handleConfirm}>
+          <button type="button" className="btn primary" onClick={submit}>
             Connect
           </button>
         </div>

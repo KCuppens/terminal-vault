@@ -17,6 +17,7 @@ interface Props {
   dispatch: Dispatch<Action>;
   onAssign(paneId: string, host: Host): void;
   onStatus(paneId: string, status: PaneStatus | null): void;
+  onTitle(paneId: string, title: string | null): void;
   onHostKeyChanged(info: ChangedKey): void;
 }
 
@@ -26,7 +27,7 @@ const rectStyle = (r: Rect) => ({ left: pct(r.x), top: pct(r.y), width: pct(r.w)
 
 const KEY_STEP = 0.02;
 
-export function PaneTree({ tab, visible, hosts, settings, theme, findToken, dispatch, onAssign, onStatus, onHostKeyChanged }: Props) {
+export function PaneTree({ tab, visible, hosts, settings, theme, findToken, dispatch, onAssign, onStatus, onTitle, onHostKeyChanged }: Props) {
   const geometry = useMemo(() => computeGeometry(tab.root), [tab.root]);
   const containerRef = useRef<HTMLDivElement>(null);
   const hostById = useMemo(() => new Map(hosts.map((h) => [h.id, h])), [hosts]);
@@ -81,6 +82,7 @@ export function PaneTree({ tab, visible, hosts, settings, theme, findToken, disp
                 theme={theme}
                 findToken={findToken}
                 onStatus={onStatus}
+                onTitle={onTitle}
                 onSplit={(dir) => {
                   dispatch({ type: "focusPane", paneId: leaf.id });
                   split(dir);

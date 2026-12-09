@@ -223,7 +223,10 @@ pub async fn hosts_export(state: State<'_, AppState>) -> CmdResult<String> {
 }
 
 #[tauri::command]
-pub async fn hosts_import_ssh_config(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Vec<HostInput>> {
+pub async fn hosts_import_ssh_config(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CmdResult<Vec<HostInput>> {
     state.with_vault(|_| Ok(()))?;
     let Ok(home) = app.path().home_dir() else {
         return Ok(Vec::new());
@@ -290,6 +293,47 @@ pub async fn keys_import(
 #[tauri::command]
 pub async fn keys_remove(state: State<'_, AppState>, id: Uuid) -> CmdResult<()> {
     state.mutate(|d| d.remove_key(id).map(|_| ()))
+}
+
+/// Returns the private key as OpenSSH PEM for transfer to another device. Re-checks the vault
+/// passphrase first and shares the unlock throttle, so this cannot be used to guess it.
+#[tauri::command]
+pub async fn keys_export(
+    state: State<'_, AppState>,
+    id: Uuid,
+    passphrase: String,
+) -> CmdResult<String> {
+    state.with_vault(|_| Ok(()))?;
+    state.throttle_check()?;
+    state.try_begin_unlock()?;
+    struct ExportGuard<'a>(&'a AppState);
+    impl Drop for ExportGuard<'_> {
+        fn drop(&mut self) {
+            self.0.finish_unlock();
+        }
+    }
+    let _guard = ExportGuard(&state);
+    let pass = zeroize::Zeroizing::new(passphrase);
+    let path = state.vault_path.clone();
+    let opened =
+        tauri::async_runtime::spawn_blocking(move || Vault::open(&path, &pass).map(|_| ()))
+            .await
+            .map_err(err)?;
+    match opened {
+        Ok(()) => state.throttle_success(),
+        Err(e) => {
+            if matches!(e, VaultError::WrongPassphrase) {
+                state.throttle_failure();
+            }
+            return Err(err(e));
+        }
+    }
+    state.with_vault(|v| {
+        v.data()
+            .key(id)
+            .map(|k| k.private_openssh.expose().to_string())
+            .ok_or_else(|| "key not found".to_string())
+    })
 }
 
 fn store_key(state: &AppState, key: KeyEntry) -> CmdResult<KeyInfo> {

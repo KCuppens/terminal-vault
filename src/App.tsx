@@ -18,6 +18,8 @@ import { SettingsPage } from "./components/SettingsPage";
 import { StatusBar, type OpenTerminal } from "./components/StatusBar";
 import { TabBar } from "./components/TabBar";
 import { TitleBar } from "./components/TitleBar";
+import { BulkTmuxDialog } from "./components/BulkTmuxDialog";
+import { planBulkTab } from "./lib/bulkTmux";
 import { TmuxPicker } from "./components/TmuxPicker";
 import type { PaneStatus } from "./components/TerminalView";
 import { Unlock } from "./components/Unlock";
@@ -48,6 +50,7 @@ type View = "terminals" | "settings";
 type Dialog =
   | { kind: "host"; host: Host | null }
   | { kind: "tmux"; host: Host; mode: ConnectMode; paneId?: string }
+  | { kind: "bulkTmux" }
   | { kind: "import" }
   | { kind: "saveLayout" }
   | { kind: "openLayout"; layout: Layout }
@@ -96,6 +99,7 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
   const [loaded, setLoaded] = useState(false);
   const [workspace, dispatch] = useReducer(workspaceReducer, emptyWorkspace);
   const [paneStatus, setPaneStatus] = useState<Record<string, PaneStatus>>({});
+  const [paneTitles, setPaneTitles] = useState<Record<string, string>>({});
 
   const [view, setView] = useState<View>("terminals");
   const [panel, setPanel] = useState<PanelId | null>("hosts");
@@ -177,6 +181,7 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
     setPrompts([]);
     setChangedKey(null);
     setPaneStatus({});
+    setPaneTitles({});
     setDialog(null);
     setPaletteOpen(false);
     setKeyFilter(null);
@@ -372,6 +377,16 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
     });
   }, []);
 
+  const onTitle = useCallback((paneId: string, title: string | null) => {
+    setPaneTitles((prev) => {
+      if ((prev[paneId] ?? null) === title) return prev;
+      const next = { ...prev };
+      if (title === null) delete next[paneId];
+      else next[paneId] = title;
+      return next;
+    });
+  }, []);
+
   function runShortcut(action: ShortcutAction) {
     switch (action) {
       case "palette":
@@ -427,6 +442,8 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
       if (layout) openLayout(layout);
     } else if (action.type === "shortcut") {
       runShortcut(action.action);
+    } else if (action.type === "bulkTmux") {
+      setDialog({ kind: "bulkTmux" });
     } else {
       setDialog({ kind: "host", host: null });
     }
@@ -507,6 +524,11 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
 
   const unlocked = phase === "unlocked";
   const trust = prompts[0];
+  const activeTitle = unlocked && view === "terminals" && activeTab ? paneTitles[activeTab.focus] ?? null : null;
+  const windowTitle = activeTitle ? `${activeTitle} - terminal-vault` : null;
+  useEffect(() => {
+    void getIpc().windowSetTitle(windowTitle ?? "Terminal Vault");
+  }, [windowTitle]);
 
   return (
     <div className="app-shell">
@@ -517,6 +539,7 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
         onMinimize={() => void getIpc().windowMinimize()}
         onToggleMaximize={() => void getIpc().windowToggleMaximize()}
         onClose={unlocked ? requestClose : () => void getIpc().windowClose()}
+        title={windowTitle}
       />
       {phase === "loading" && <div className="auth-screen" aria-busy="true" />}
       {phase === "failed" && (
@@ -596,14 +619,16 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
                 tabStates={tabStates}
                 layouts={layouts}
                 root={activeTab?.root ?? null}
-                onArrange={(mode) =>
-                  activeTab &&
+                onArrange={(mode, count) => {
+                  if (!activeTab) return;
+                  const total = Math.max(count ?? 0, leaves(activeTab.root).length);
                   dispatch({
                     type: "arrange",
                     mode,
-                    splitIds: Array.from({ length: leaves(activeTab.root).length - 1 }, uuid),
-                  })
-                }
+                    splitIds: Array.from({ length: total - 1 }, uuid),
+                    fill: count ? { count, paneIds: Array.from({ length: count }, uuid) } : undefined,
+                  });
+                }}
                 onSelect={(tabId) => {
                   setView("terminals");
                   dispatch({ type: "selectTab", tabId });
@@ -612,6 +637,7 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
                 onNew={newTab}
                 onSplit={split}
                 onSaveLayout={() => setDialog({ kind: "saveLayout" })}
+                onBulkTmux={() => setDialog({ kind: "bulkTmux" })}
                 onOpenLayout={openLayout}
                 onMergeTabs={(sourceTabId, targetTabId) => {
                   setView("terminals");
@@ -636,6 +662,7 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
                       if (!missingKey(host)) setDialog({ kind: "tmux", host, mode: "default", paneId });
                     }}
                     onStatus={onStatus}
+                    onTitle={onTitle}
                     onHostKeyChanged={setChangedKey}
                   />
                 ))}
@@ -693,6 +720,22 @@ function Shell({ settings, onSettings }: { settings: Settings; onSettings(next: 
             setDialog(null);
             if (paneId) assign(paneId, host, tmux);
             else startSession(host, mode === "tmux" ? "default" : mode, tmux);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {unlocked && dialog?.kind === "bulkTmux" && (
+        <BulkTmuxDialog
+          hosts={hosts}
+          onSubmit={(slots, mode) => {
+            setDialog(null);
+            setView("terminals");
+            for (const action of planBulkTab(slots, mode, uuid)) dispatch(action);
+          }}
+          onSubmitAll={(groups, mode) => {
+            setDialog(null);
+            setView("terminals");
+            for (const slots of groups) for (const action of planBulkTab(slots, mode, uuid)) dispatch(action);
           }}
           onClose={() => setDialog(null)}
         />

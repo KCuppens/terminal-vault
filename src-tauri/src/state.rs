@@ -124,7 +124,11 @@ impl AppState {
     }
 
     pub fn try_begin_unlock(&self) -> CmdResult<()> {
-        if self.unlocking.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+        if self
+            .unlocking
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
             return Err("an unlock attempt is already in progress".to_string());
         }
         Ok(())

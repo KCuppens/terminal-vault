@@ -37,9 +37,9 @@ export interface BackupInfo {
 }
 
 export interface Settings {
-  /** Minutes idle before locking. 0 = never. 1..=240. Default 15. */
+  /** Minutes idle before locking. 0 = never. 1..=240. Default 60. */
   auto_lock_minutes: number;
-  /** Default true. */
+  /** Default false. */
   lock_on_minimize: boolean;
   /** Seconds before a copied public key is cleared from the clipboard. 0 = off. Default 30. */
   clipboard_clear_seconds: number;
@@ -118,6 +118,7 @@ export interface Ipc {
   windowMinimize(): Promise<void>;
   windowToggleMaximize(): Promise<void>;
   windowClose(): Promise<void>;
+  windowSetTitle(title: string): Promise<void>;
   onWindowMinimized(cb: () => void): Promise<Unlisten>;
 
   hostsList(): Promise<Host[]>;
@@ -135,6 +136,8 @@ export interface Ipc {
   keysImport(name: string, privateKey: string, passphrase: string | null): Promise<KeyInfo>;
   /** Rejects with "key is used by N host(s)" while any host references it. */
   keysRemove(id: string): Promise<void>;
+  /** Returns the private key as OpenSSH PEM. Re-checks the vault passphrase; shares the unlock throttle. */
+  keysExport(id: string, passphrase: string): Promise<string>;
 
   layoutList(): Promise<Layout[]>;
   layoutSave(layout: Layout): Promise<Layout>;

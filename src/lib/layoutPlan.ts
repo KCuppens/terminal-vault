@@ -75,8 +75,7 @@ function toPane(node: PaneNode, newId: () => string): Pane {
  * connects on its own, in parallel.
  */
 export function planLayout(layout: Layout, hosts: Host[], newId: () => string): TabState[] {
-  const known = new Set(hosts.map((h) => h.id));
-  const missing = layout.tabs.flatMap((t) => layoutHostIds(t.root)).filter((id) => !known.has(id));
+  const missing = missingHostIds(layout, hosts);
   if (missing.length > 0) {
     throw new LayoutError(`Layout "${layout.name}" references ${missing.length} host(s) that no longer exist`);
   }

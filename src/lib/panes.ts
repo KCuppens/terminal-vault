@@ -33,7 +33,7 @@ export type Action =
   | { type: "focusPane"; paneId: string }
   | { type: "setRatio"; splitId: string; ratio: number }
   | { type: "assignHost"; paneId: string; hostId: string; title: string; tmux?: string }
-  | { type: "arrange"; mode: ArrangeMode; splitIds: string[] }
+  | { type: "arrange"; mode: ArrangeMode; splitIds: string[]; fill?: { count: number; paneIds: string[] } }
   | { type: "mergeTab"; sourceTabId: string; targetTabId: string; splitId: string; mode?: ArrangeMode }
   | { type: "reorderTab"; sourceTabId: string; targetTabId: string };
 
@@ -47,9 +47,12 @@ function chain(items: Pane[], dir: SplitDir, ids: string[]): Pane {
   return { kind: "split", id, dir, ratio: 1 / items.length, a: first, b: chain(rest, dir, ids) };
 }
 
-/** Re-tiles the panes of one tab; the leaves keep their identity so running terminals stay mounted. */
-export function arrangePanes(root: Pane, mode: ArrangeMode, splitIds: string[]): Pane {
-  const all = leaves(root);
+/**
+ * Re-tiles the panes of one tab; the leaves keep their identity so running terminals stay mounted.
+ * `extra` leaves are appended after the existing ones.
+ */
+export function arrangePanes(root: Pane, mode: ArrangeMode, splitIds: string[], extra: Pane[] = []): Pane {
+  const all = [...leaves(root), ...extra];
   const ids = [...splitIds];
   if (mode === "columns") return chain(all, "H", ids);
   if (mode === "rows") return chain(all, "V", ids);
@@ -199,7 +202,13 @@ export function workspaceReducer(ws: Workspace, action: Action): Workspace {
       }));
     }
     case "arrange":
-      return updateTab(ws, ws.active ?? "", (t) => ({ ...t, root: arrangePanes(t.root, action.mode, action.splitIds) }));
+      return updateTab(ws, ws.active ?? "", (t) => {
+        const missing = Math.max(0, (action.fill?.count ?? 0) - leaves(t.root).length);
+        const extra: Pane[] = (action.fill?.paneIds ?? [])
+          .slice(0, missing)
+          .map((id) => ({ kind: "leaf", id, hostId: null }));
+        return { ...t, root: arrangePanes(t.root, action.mode, action.splitIds, extra) };
+      });
     case "reorderTab": {
       if (action.sourceTabId === action.targetTabId) return ws;
       const srcIndex = ws.tabs.findIndex((t) => t.id === action.sourceTabId);
@@ -224,7 +233,7 @@ export function workspaceReducer(ws: Workspace, action: Action): Workspace {
       const newRoot = arrangePanes(
         { kind: "split", id: action.splitId, dir: "H", ratio: 0.5, a: tgtTab.root, b: srcTab.root },
         mode,
-        [],
+        [action.splitId],
       );
 
       // Update target tab with merged root, and remove source tab

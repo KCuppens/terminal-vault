@@ -10,6 +10,7 @@ import {
   KeyBlockedDialog,
   KeyCreatedDialog,
   KeyDetailsDialog,
+  KeyExportDialog,
 } from "./KeyDialogs";
 import { Menu, type MenuItem } from "./Menu";
 import { useServices } from "./services";
@@ -29,6 +30,7 @@ type Dialog =
   | { kind: "created"; key: KeyInfo }
   | { kind: "details"; key: KeyInfo }
   | { kind: "blocked"; key: KeyInfo }
+  | { kind: "export"; key: KeyInfo }
   | { kind: "delete"; key: KeyInfo };
 
 export function KeysPanel({ keys, hosts, loaded, onChanged, onShowHosts }: Props) {
@@ -40,6 +42,7 @@ export function KeysPanel({ keys, hosts, loaded, onChanged, onShowHosts }: Props
     return [
       { label: "Key details", icon: "info", onSelect: () => setDialog({ kind: "details", key }) },
       { label: `Show hosts (${used})`, icon: "server", disabled: used === 0, onSelect: () => onShowHosts(key) },
+      { label: "Show as QR code...", icon: "upload", onSelect: () => setDialog({ kind: "export", key }) },
       {
         label: "Delete key",
         icon: "trash",
@@ -151,6 +154,7 @@ export function KeysPanel({ keys, hosts, loaded, onChanged, onShowHosts }: Props
       {dialog?.kind === "details" && (
         <KeyDetailsDialog keyInfo={dialog.key} hosts={hostsUsingKey(dialog.key.id, hosts)} onClose={() => setDialog(null)} />
       )}
+      {dialog?.kind === "export" && <KeyExportDialog keyInfo={dialog.key} onClose={() => setDialog(null)} />}
       {dialog?.kind === "blocked" && (
         <KeyBlockedDialog
           keyInfo={dialog.key}

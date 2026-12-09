@@ -222,31 +222,6 @@ impl Drop for KillTmux {
     }
 }
 
-/// The id of the window a pane runs in. `-t "$TMUX_PANE"` matters: without it tmux answers
-/// for whichever client was active last.
-async fn window_index(
-    handle: &tvcore::session::SessionHandle,
-    rx: &mut Receiver<SessionEvent>,
-) -> u32 {
-    handle
-        .write(b"echo w=$(tmux display-message -p -t \"$TMUX_PANE\" '#{window_id}' | tr -d @)x\r")
-        .await
-        .unwrap();
-    let (bytes, _) = collect_until(rx, |b, _| marker_value(b).is_some()).await;
-    marker_value(&bytes).unwrap()
-}
-
-/// Finds `w=<digits>x`; the echoed command line has `w=$(` so it never matches.
-fn marker_value(bytes: &[u8]) -> Option<u32> {
-    let text = String::from_utf8_lossy(bytes);
-    text.match_indices("w=").find_map(|(i, _)| {
-        let rest = &text[i + 2..];
-        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-        (!digits.is_empty() && rest[digits.len()..].starts_with('x'))
-            .then(|| digits.parse().unwrap())
-    })
-}
-
 #[tokio::test]
 async fn tmux_open_creates_session_listed_by_list_tmux_and_survives_close() {
     let sshd = sshd_or_skip!();

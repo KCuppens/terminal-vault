@@ -28,9 +28,10 @@ export function getIpc(): Ipc {
           await ready;
           return exists();
         };
+        const info = mock.vaultInfo.bind(mock);
         mock.vaultInfo = async () => {
           await ready;
-          return mock.vaultInfo();
+          return info();
         };
       }
     }

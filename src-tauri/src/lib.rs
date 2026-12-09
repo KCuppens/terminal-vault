@@ -8,6 +8,7 @@ use state::AppState;
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -37,6 +38,7 @@ pub fn run() {
             commands::keys_generate,
             commands::keys_import,
             commands::keys_remove,
+            commands::keys_export,
             commands::layout_list,
             commands::layout_save,
             commands::layout_remove,

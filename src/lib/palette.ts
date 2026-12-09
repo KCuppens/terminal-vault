@@ -13,7 +13,8 @@ export type PaletteAction =
   | { type: "connect"; hostId: string; mode: ConnectMode }
   | { type: "openLayout"; layoutId: string }
   | { type: "shortcut"; action: ShortcutAction }
-  | { type: "addHost" };
+  | { type: "addHost" }
+  | { type: "bulkTmux" };
 
 export interface PaletteItem {
   id: string;
@@ -126,6 +127,7 @@ export function buildPaletteItems({ hosts, layouts }: PaletteInput): PaletteItem
     general("openLayouts", "Show layouts", "layout"),
     general("saveLayout", "Save current layout", "layout"),
     { id: "cmd:addHost", section: "General", title: "Add host", icon: "plus", keywords: "new server", action: { type: "addHost" } },
+    { id: "cmd:bulkTmux", section: "General", title: "Start tmux sessions in six terminals...", icon: "tmux", keywords: "bulk multiple six tmux", action: { type: "bulkTmux" } },
     { ...general("settings", "Open settings", "gear", "preferences options"), section: "Settings" },
   );
   return items;

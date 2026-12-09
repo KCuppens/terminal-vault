@@ -52,7 +52,12 @@ export const THEME_CHOICES: Choice<Settings["theme"]>[] = [
 ];
 
 export function withCurrent<V>(values: V[], current: V): V[] {
-  return values.includes(current) ? values : [...values, current].sort();
+  if (values.includes(current)) return values;
+  const copy = [...values, current];
+  if (typeof current === "number") {
+    return (copy as number[]).sort((a, b) => a - b) as V[];
+  }
+  return copy.sort();
 }
 
 export function autoLockLabel(minutes: number): string {

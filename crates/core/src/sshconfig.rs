@@ -239,4 +239,16 @@ Host d
         assert!(parse("", Some("u")).is_empty());
         assert!(parse("\u{0}\u{0}\n=\n  \n", Some("u")).is_empty());
     }
+
+    #[test]
+    fn default_user_from_env_prefers_user_and_trims() {
+        // Verifies fallback logic across empty / trimmed values
+        std::env::set_var("USER", "  alice  ");
+        assert_eq!(default_user_from_env().as_deref(), Some("alice"));
+        std::env::set_var("USER", "   ");
+        std::env::set_var("USERNAME", "bob");
+        assert_eq!(default_user_from_env().as_deref(), Some("bob"));
+        std::env::set_var("USERNAME", "   ");
+        assert_eq!(default_user_from_env(), None);
+    }
 }

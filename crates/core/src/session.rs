@@ -274,17 +274,14 @@ macro_rules! tmux_path {
     };
 }
 
-/// Command that opens `name` as one more window of a tmux session, so every pane on a host
-/// gets its own window while the session survives disconnects. It is wrapped in `/bin/sh -c`
+/// Command that attaches to the tmux session `name`, creating it if it is missing, so the
+/// session survives disconnects. It is wrapped in `/bin/sh -c`
 /// so it works whatever the account's login shell is.
 ///
-/// Whichever pane creates the session (`new-session -d` is atomic, so exactly one pane wins
-/// even when several open at once) attaches it directly. The others attach a grouped session
-/// (shared windows, own current window) and add a window; that group member goes away when its
-/// pane closes. The window a pane added stays, so reconnecting leaves the old window behind in
-/// the session. Without tmux it emits the private sequence `ESC ] 777 ; tv-no-tmux BEL` (so the
-/// UI can flag the pane), prints a notice and starts a login shell. `name` must pass
-/// [`valid_tmux_name`], which is why it needs no quoting.
+/// If the session already exists, it attaches with `tmux attach-session`. Otherwise
+/// it creates the session with `tmux new-session`. Without tmux it emits the private sequence
+/// `ESC ] 777 ; tv-no-tmux BEL` (so the UI can flag the pane), prints a notice and starts
+/// a login shell. `name` must pass [`valid_tmux_name`], which is why it needs no quoting.
 pub fn tmux_command(name: &str) -> String {
     format!(
         "exec /bin/sh -c '{path}; \
@@ -312,9 +309,7 @@ const TMUX_LIST_COMMAND: &str = concat!(
 const EXEC_OUTPUT_LIMIT: usize = 64 * 1024;
 
 /// Picks the session names to offer from `tmux list-sessions -F '#{session_name}:#{session_group}'`
-/// output. Members of a session group other than the one carrying the group's name are the
-/// per-pane sessions this app creates, so they are left out; names that are not safe to put
-/// in a command are dropped too.
+/// output. Session names that are safe to put in a command are retained.
 pub fn tmux_session_names(output: &str) -> Vec<String> {
     output
         .lines()

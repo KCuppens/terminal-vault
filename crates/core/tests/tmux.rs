@@ -55,17 +55,19 @@ fn old_vault_hosts_without_tmux_field_still_load() {
 #[cfg(unix)]
 #[test]
 fn without_tmux_the_command_prints_a_notice_and_runs_a_plain_shell() {
-    if ["/usr/local/bin", "/opt/homebrew/bin", "/opt/local/bin"]
-        .iter()
-        .any(|d| std::path::Path::new(d).join("tmux").exists())
-    {
-        return;
-    }
+    let temp_empty_dir = tempfile::tempdir().unwrap();
+    let empty_path = temp_empty_dir.path();
+    let cmd = tmux_command("main");
+    // Verify the command generates the expected tmux fallback logic
+    assert!(cmd.contains("tv-no-tmux"));
+    assert!(cmd.contains("tmux is not installed"));
+
+    // When executed where tmux does not exist in any PATH directory:
     let out = std::process::Command::new("/bin/sh")
-        .args(["-c", &tmux_command("main")])
+        .args(["-c", &cmd])
         .env_clear()
-        .env("PATH", "/nonexistent")
-        .env("HOME", "/nonexistent")
+        .env("PATH", empty_path)
+        .env("HOME", empty_path)
         .env("SHELL", "/bin/sh")
         .stdin(std::process::Stdio::null())
         .output()
